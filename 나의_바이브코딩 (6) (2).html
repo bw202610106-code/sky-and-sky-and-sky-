@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>공포의 20번 원소 매칭 & 3D 귀신 미션</title>
+  <style>
+    /* Global Styles & Horror Theme */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    body {
+      background-color: #050505;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* Horror Flickering & Animation */
+    @keyframes flicker {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.8; }
+      52% { opacity: 0.2; }
+      54% { opacity: 0.9; }
+      80% { opacity: 0.4; }
+      90% { opacity: 1; }
+    }
+    @keyframes bloodPulse {
+      0% { box-shadow: 0 0 10px #8b0000; }
+      50% { box-shadow: 0 0 25px #ff0000; }
+      100% { box-shadow: 0 0 10px #8b0000; }
+    }
+    @keyframes shake {
+      0% { transform: translate(1px, 1px) rotate(0deg); }
+      10% { transform: translate(-1px, -2px) rotate(-1deg); }
+      20% { transform: translate(-3px, 0px) rotate(1deg); }
+      30% { transform: translate(3px, 2px) rotate(0deg); }
+      40% { transform: translate(1px, -1px) rotate(1deg); }
+      50% { transform: translate(-1px, 2px) rotate(-1deg); }
+      60% { transform: translate(-3px, 1px) rotate(0deg); }
+      70% { transform: translate(3px, 1px) rotate(-1deg); }
+      80% { transform: translate(-1px, -1px) rotate(1deg); }
+      90% { transform: translate(1px, 2px) rotate(0deg); }
+      100% { transform: translate(1px, -2px) rotate(-1deg); }
+    }
+
+    .scary-title {
+      font-size: 2rem;
+      color: #ff2222;
+      text-shadow: 0 0 8px #8b0000, 0 0 15px #000;
+      animation: flicker 4s infinite;
+      margin: 15px 0 5px 0;
+      letter-spacing: 2px;
+      text-align: center;
+    }
+
+    /* Top Bar Status Display */
+    #status-bar {
+      width: 95%;
+      max-width: 1000px;
+      background: #111;
+      border: 2px solid #8b0000;
+      border-radius: 8px;
+      padding: 10px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      box-shadow: 0 0 15px rgba(139, 0, 0, 0.4);
+      font-size: 1.1rem;
+    }
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .heart {
+      color: #ff3333;
+      font-size: 1.4rem;
+      text-shadow: 0 0 5px #ff0000;
+    }
+
+    /* Game Board Grid */
+    #game-board {
+      display: flex;
+      gap: 15px;
+      width: 95%;
+      max-width: 1000px;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .column {
+      flex: 1;
+      background: #0d0d0d;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 72vh;
+      overflow-y: auto;
+    }
+    .column::-webkit-scrollbar {
+      width: 6px;
+    }
+    .column::-webkit-scrollbar-thumb {
+      background: #8b0000;
+      border-radius: 3px;
+    }
+    .column-header {
+      text-align: center;
+      font-weight: bold;
+      padding: 8px;
+      background: #1a0000;
+      color: #ff4d4d;
+      border-radius: 4px;
+      border: 1px solid #550000;
+      margin-bottom: 5px;
+      letter-spacing: 1px;
+    }
+
+    /* Element Cards */
+    .card {
+      background: #181818;
+      border: 2px solid #333;
+      border-radius: 6px;
+      padding: 12px 5px;
+      text-align: center;
+      font-size: 1.05rem;
+      color: #ccc;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: inset 0 0 5px #000;
+    }
+    .card:hover:not(.disabled):not(.selected) {
+      background: #2a1010;
+      border-color: #aa0000;
+      color: #fff;
+    }
+    .card.selected {
+      background: #600000 !important;
+      border-color: #ff0000 !important;
+      color: #fff !important;
+      box-shadow: 0 0 12px #ff0000;
+      transform: scale(1.02);
+    }
+    .card.matched {
+      background: #112211 !important;
+      border-color: #228b22 !important;
+      color: #447744 !important;
+      opacity: 0.3;
+      cursor: default;
+      text-decoration: line-through;
+    }
+
+    /* Modal Overlay Base */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.92);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      backdrop-filter: blur(5px);
+    }
+
+    /* Modal Content Box */
+    .modal-content {
+      background: #110505;
+      border: 3px solid #8b0000;
+      border-radius: 12px;
+      padding: 25px;
+      max-width: 550px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 0 30px #8b0000;
+      position: relative;
+    }
+    .modal-content h2 {
+      color: #ff2222;
+      margin-bottom: 15px;
+      font-size: 1.8rem;
+    }
+    .modal-content p {
+      color: #bbb;
+      margin-bottom: 12px;
+      line-height: 1.5;
+      font-size: 0.95rem;
+    }
+    .input-field {
+      width: 80%;
+      padding: 10px;
+      border-radius: 6px;
+      border: 2px solid #8b0000;
+      background: #000;
+      color: #fff;
+      font-size: 1.1rem;
+      text-align: center;
+      margin: 15px 0;
+      outline: none;
+    }
+    .btn {
+      background: linear-gradient(180deg, #8b0000, #400000);
+      color: #fff;
+      border: 1px solid #ff0000;
+      padding: 12px 25px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn:hover {
+      background: linear-gradient(180deg, #b30000, #600000);
+      box-shadow: 0 0 15px #ff0000;
+    }
+
+    /* Ghost 3D Overlay & Dictation */
+    #ghost-modal {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      z-index: 2000;
+    }
+    #momo-canvas {
+      width: 320px;
+      height: 320px;
+      background: transparent;
+      margin-bottom: 10px;
+      animation: shake 0.5s infinite;
+    }
+    .dictation-box {
+      background: rgba(20, 0, 0, 0.85);
+      border: 2px solid #ff0000;
+      border-radius: 10px;
+      padding: 20px;
+      width: 90%;
+      max-width: 500px;
+      text-align: center;
+      box-shadow: 0 0 25px rgba(255, 0, 0, 0.6);
+    }
+    .target-sentence {
+      font-size: 1.4rem;
+      color: #ffff00;
+      font-weight: bold;
+      margin: 10px 0;
+      letter-spacing: 1px;
+      text-shadow: 0 0 8px #ff0000;
+    }
+    .dictation-timer {
+      font-size: 1.3rem;
+      color: #ff3333;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    /* Ranking Table */
+    .ranking-table {
+      width: 100%;
+      margin-top: 15px;
+      border-collapse: collapse;
+      color: #ccc;
+    }
+    .ranking-table th, .ranking-table td {
+      border: 1px solid #444;
+      padding: 6px;
+      font-size: 0.9rem;
+    }
+    .ranking-table th {
+      background: #200;
+      color: #ff4d4d;
+    }
+
+    /* Hidden Utility */
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <h1 class="scary-title">공포의 20번 원소 매칭</h1>
+
+  <!-- Status Bar -->
+  <div id="status-bar">
+    <div class="status-item">
+      <span>생존자:</span>
+      <strong id="disp-nickname" style="color: #ff8888;">-</strong>
+    </div>
+    <div class="status-item">
+      <span>하트:</span>
+      <span id="disp-hearts">
+        <span class="heart">♥</span><span class="heart">♥</span><span class="heart">♥</span>
+      </span>
+    </div>
+    <div class="status-item">
+      <span>진행도:</span>
+      <strong id="disp-progress" style="color: #4dff4d;">0 / 20</strong>
+    </div>
+    <div class="status-item">
+      <span>경과시간:</span>
+      <strong id="disp-timer" style="color: #ffff00;">0.0s</strong>
+    </div>
+  </div>
+
+  <!-- Game Board -->
+  <div id="game-board">
+    <div class="column" id="col-num">
+      <div class="column-header">원자 번호</div>
+      <!-- Rendered dynamically -->
+    </div>
+    <div class="column" id="col-sym">
+      <div class="column-header">원소 기호</div>
+      <!-- Rendered dynamically -->
+    </div>
+    <div class="column" id="col-name">
+      <div class="column-header">원소 이름</div>
+      <!-- Rendered dynamically -->
+    </div>
+  </div>
+
+  <!-- Start Modal -->
+  <div id="start-modal" class="modal-overlay">
+    <div class="modal-content">
+      <h2>저주받은 원소의 탑</h2>
+      <p>1번 수소(H)부터 20번 칼슘(Ca)까지!<br>
+      원자 번호 - 원소 기호 - 원소 이름 3개를 올바르게 연결하세요.</p>
+      <p style="color: #ff6666;">⚠️ 세트가 틀릴 때마다 하트를 잃고,<br><b>3D 모모귀신 받아쓰기 미션</b>이 발동합니다!</p>
+      <input type="text" id="input-nickname" class="input-field" placeholder="플레이어 닉네임 입력" maxlength="10">
+      <br>
+      <button id="btn-start" class="btn">생존 게임 시작</button>
+    </div>
+  </div>
+
+  <!-- Ghost 3D Dictation Modal -->
+  <div id="ghost-modal" class="modal-overlay">
+    <canvas id="momo-canvas" width="300" height="300"></canvas>
+    <div class="dictation-box">
+      <div style="color: #ff0000; font-size: 1.2rem; font-weight: bold;">[ 모모귀신의 주술 받아쓰기 ]</div>
+      <div class="dictation-timer">남은 시간: <span id="ghost-timer-text">60</span>초</div>
+      <p style="color:#aaa;">제한시간 내에 아래 문장을 똑같이 입력하세요! (복사/붙여넣기 불가)</p>
+      <div class="target-sentence" id="target-sentence-text"></div>
+      <input type="text" id="input-dictation" class="input-field" placeholder="문장을 정확히 입력하세요" autocomplete="off" onpaste="return false;" oncontextmenu="return false;">
+      <br>
+      <button id="btn-submit-dictation" class="btn">주술 해제 제출</button>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Modal -->
+  <div id="result-modal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <h2 id="result-title">게임 종료</h2>
+      <p id="result-desc"></p>
+      <div id="ranking-container">
+        <h4 style="color: #ff6666; margin-top: 10px;">🏆 명예의 전당 (Top 5)</h4>
+        <table class="ranking-table">
+          <thead>
+            <tr>
+              <th>순위</th>
+              <th>닉네임</th>
+              <th>기록</th>
+            </tr>
+          </thead>
+          <tbody id="ranking-tbody">
+          </tbody>
+        </table>
+      </div>
+      <br>
+      <button id="btn-restart" class="btn">다시 도전하기</button>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. GLOBAL STATE & VARIABLES DECLARATION (코드 상단 명확한 분리 선언)
+       ========================================================================== */
+    const ELEMENTS_DATA = [
+      { id: 1, symbol: 'H', name: '수소' },
+      { id: 2, symbol: 'He', name: '헬륨' },
+      { id: 3, symbol: 'Li', name: '리튬' },
+      { id: 4, symbol: 'Be', name: '베릴륨' },
+      { id: 5, symbol: 'B', name: '붕소' },
+      { id: 6, symbol: 'C', name: '탄소' },
+      { id: 7, symbol: 'N', name: '질소' },
+      { id: 8, symbol: 'O', name: '산소' },
+      { id: 9, symbol: 'F', name: '플루오린' },
+      { id: 10, symbol: 'Ne', name: '네온' },
+      { id: 11, symbol: 'Na', name: '나트륨' },
+      { id: 12, symbol: 'Mg', name: '마그네슘' },
+      { id: 13, symbol: 'Al', name: '알루미늄' },
+      { id: 14, symbol: 'Si', name: '규소' },
+      { id: 15, symbol: 'P', name: '인' },
+      { id: 16, symbol: 'S', name: '황' },
+      { id: 17, symbol: 'Cl', name: '염소' },
+      { id: 18, symbol: 'Ar', name: '아르곤' },
+      { id: 19, symbol: 'K', name: '칼륨' },
+      { id: 20, symbol: 'Ca', name: '칼슘' }
+    ];
+
+    const DICTATION_SENTENCES = [
+      "남연우는 예쁘다",
+      "큐티프리티 연우",
+      "공부 개 잘하는 연우",
+      "하투하 카르멘 닮은 연우",
+      "남연우는 귀엽다"
+    ];
+
+    // Game Control Variables
+    let playerNickname = "";
+    let remainingHearts = 3;
+    let matchedSetsCount = 0;
+    let selectedCards = { num: null, sym: null, name: null };
+    
+    // Column Order Arrays
+    let colOrders = {
+      num: [],
+      sym: [],
+      name: []
+    };
+    
+    // Matched state per element ID
+    let matchedIds = new Set();
+
+    // Timers & Intervals
+    let stopwatchTime = 0; // units of 0.1s
+    let stopwatchTimerId = null;
+    let dictationTimeLeft = 60;
+    let dictationTimerId = null;
+    
+    // Dictation state
+    let currentDictationSentence = "";
+    
+    // Board State
+    let isBoardLocked = false;
+    
+    // Ranking Array
+    let rankingList = [];
+
+    // Canvas Animation Frame
+    let momoAnimId = null;
+
+    /* ==========================================================================
+       2. UTILITY & HELPER FUNCTIONS
+       ========================================================================== */
+    // Fisher-Yates Shuffle algorithm
+    function shuffle(array) {
+      const arr = array.slice();
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function formatTime(tenths) {
+      const seconds = (tenths / 10).toFixed(1);
+      return seconds + "s";
+    }
+
+    /* ==========================================================================
+       3. GAME INITIALIZATION & SHUFFLE RENDER LOGIC
+       ========================================================================== */
+    function initGame() {
+      matchedSetsCount = 0;
+      remainingHearts = 3;
+      matchedIds.clear();
+      resetSelectedCards();
+      isBoardLocked = false;
+
+      // Update UI Header
+      document.getElementById("disp-nickname").textContent = playerNickname;
+      updateHeartsUI();
+      document.getElementById("disp-progress").textContent = "0 / 20";
+
+      // Start Stopwatch Timer (Never stops until Win/Loss)
+      stopwatchTime = 0;
+      document.getElementById("disp-timer").textContent = "0.0s";
+      if (stopwatchTimerId) clearInterval(stopwatchTimerId);
+      stopwatchTimerId = setInterval(() => {
+        stopwatchTime++;
+        document.getElementById("disp-timer").textContent = formatTime(stopwatchTime);
+      }, 100);
+
+      // Render Board with Independent Shuffling
+      shuffleAndRenderBoard();
+    }
+
+    function shuffleAndRenderBoard() {
+      // Get array of remaining unmatched element IDs
+      const remainingElements = ELEMENTS_DATA.filter(el => !matchedIds.has(el.id));
+      
+      // Shuffle each column independently!
+      colOrders.num = shuffle(remainingElements);
+      colOrders.sym = shuffle(remainingElements);
+      colOrders.name = shuffle(remainingElements);
+
+      renderColumn("col-num", colOrders.num, "num", (item) => `${item.id}번`);
+      renderColumn("col-sym", colOrders.sym, "sym", (item) => item.symbol);
+      renderColumn("col-name", colOrders.name, "name", (item) => item.name);
+    }
+
+    function renderColumn(colId, items, type, textFn) {
+      const container = document.getElementById(colId);
+      // Keep column header
+      const headerHTML = container.querySelector(".column-header").outerHTML;
+      container.innerHTML = headerHTML;
+
+      items.forEach(item => {
+        const cardDiv = document.createElement("div");
+        cardDiv.className = "card";
+        cardDiv.dataset.id = item.id;
+        cardDiv.dataset.type = type;
+        cardDiv.textContent = textFn(item);
+
+        if (matchedIds.has(item.id)) {
+          cardDiv.classList.add("matched");
+        } else {
+          cardDiv.addEventListener("click", () => onCardClick(cardDiv, item.id, type));
+        }
+
+        container.appendChild(cardDiv);
+      });
+    }
+
+    function resetSelectedCards() {
+      selectedCards = { num: null, sym: null, name: null };
+      document.querySelectorAll(".card.selected").forEach(el => el.classList.remove("selected"));
+    }
+
+    function updateHeartsUI() {
+      const heartsContainer = document.getElementById("disp-hearts");
+      let heartsHTML = "";
+      for (let i = 0; i < 3; i++) {
+        if (i < remainingHearts) {
+          heartsHTML += '<span class="heart">♥</span>';
+        } else {
+          heartsHTML += '<span class="heart" style="color:#444; text-shadow:none;">♡</span>';
+        }
+      }
+      heartsContainer.innerHTML = heartsHTML;
+    }
+
+    /* ==========================================================================
+       4. SELECTION & MATCHING GAMEPLAY LOGIC
+       ========================================================================== */
+    function onCardClick(cardElem, elementId, type) {
+      if (isBoardLocked) return;
+
+      // Deselect if clicking the same card in the same column
+      if (selectedCards[type] && selectedCards[type].elem === cardElem) {
+        cardElem.classList.remove("selected");
+        selectedCards[type] = null;
+        return;
+      }
+
+      // Remove selected class from previous card in same column
+      const colDiv = document.getElementById(`col-${type}`);
+      colDiv.querySelectorAll(".card").forEach(c => c.classList.remove("selected"));
+
+      // Set new selection
+      cardElem.classList.add("selected");
+      selectedCards[type] = { id: elementId, elem: cardElem };
+
+      // Check if all 3 columns are selected
+      if (selectedCards.num && selectedCards.sym && selectedCards.name) {
+        checkMatch();
+      }
+    }
+
+    function checkMatch() {
+      const idNum = selectedCards.num.id;
+      const idSym = selectedCards.sym.id;
+      const idName = selectedCards.name.id;
+
+      if (idNum === idSym && idSym === idName) {
+        // MATCH SUCCESS
+        matchedIds.add(idNum);
+        matchedSetsCount++;
+
+        selectedCards.num.elem.classList.add("matched");
+        selectedCards.sym.elem.classList.add("matched");
+        selectedCards.name.elem.classList.add("matched");
+
+        document.getElementById("disp-progress").textContent = `${matchedSetsCount} / 20`;
+        resetSelectedCards();
+
+        if (matchedSetsCount === 20) {
+          gameVictory();
+        }
+      } else {
+        // MISMATCH -> PENALTY & 3D MOMO GHOST MISSION
+        remainingHearts--;
+        updateHeartsUI();
+        isBoardLocked = true;
+        resetSelectedCards();
+
+        triggerGhostMission();
+      }
+    }
+
+    /* ==========================================================================
+       5. 3D MOMO GHOST CANVAS DRAWING (PURE CANVAS 3D PERSPECTIVE)
+       ========================================================================== */
+    function startMomo3DAnimation() {
+      const canvas = document.getElementById("momo-canvas");
+      const ctx = canvas.getContext("2d");
+      let angle = 0;
+
+      function renderFrame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        angle += 0.05;
+
+        const centerX = canvas.width / 2 + Math.sin(angle) * 8;
+        const centerY = canvas.height / 2 + Math.cos(angle * 0.7) * 5;
+
+        // 3D Lighting/Shading Head Structure
+        const headRadius = 90 + Math.sin(angle * 2) * 2;
+        
+        // Scary Pale Decay Gradient
+        const headGrad = ctx.createRadialGradient(
+          centerX - 20, centerY - 20, 10,
+          centerX, centerY, headRadius
+        );
+        headGrad.addColorStop(0, "#d0d8c0");
+        headGrad.addColorStop(0.5, "#7a8570");
+        headGrad.addColorStop(1, "#152010");
+
+        // Head Shape
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, headRadius, 0, Math.PI * 2);
+        ctx.fillStyle = headGrad;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#000";
+        ctx.stroke();
+
+        // 3D Creepy Sunken Eye Sockets
+        const eyeOffsetX = 45;
+        const eyeOffsetY = -15;
+
+        // Left Eye Socket
+        ctx.beginPath();
+        ctx.ellipse(centerX - eyeOffsetX, centerY + eyeOffsetY, 35, 45, -0.1, 0, Math.PI * 2);
+        ctx.fillStyle = "#050000";
+        ctx.fill();
+
+        // Right Eye Socket
+        ctx.beginPath();
+        ctx.ellipse(centerX + eyeOffsetX, centerY + eyeOffsetY, 35, 45, 0.1, 0, Math.PI * 2);
+        ctx.fillStyle = "#050000";
+        ctx.fill();
+
+        // 3D Bulging Eyeballs
+        const pupilPulse = Math.sin(angle * 3) * 3;
+        
+        // Left Eyeball
+        ctx.beginPath();
+        ctx.arc(centerX - eyeOffsetX + Math.sin(angle)*2, centerY + eyeOffsetY, 24 + pupilPulse, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff8f8";
+        ctx.fill();
+        // Left Pupil (Red bloodshot core)
+        ctx.beginPath();
+        ctx.arc(centerX - eyeOffsetX + Math.sin(angle)*2, centerY + eyeOffsetY, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "#8b0000";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(centerX - eyeOffsetX + Math.sin(angle)*2, centerY + eyeOffsetY, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#000";
+        ctx.fill();
+
+        // Right Eyeball
+        ctx.beginPath();
+        ctx.arc(centerX + eyeOffsetX + Math.sin(angle)*2, centerY + eyeOffsetY, 24 + pupilPulse, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff8f8";
+        ctx.fill();
+        // Right Pupil
+        ctx.beginPath();
+        ctx.arc(centerX + eyeOffsetX + Math.sin(angle)*2, centerY + eyeOffsetY, 8, 0, Math.PI * 2);
+        ctx.fillStyle = "#8b0000";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(centerX + eyeOffsetX + Math.sin(angle)*2, centerY + eyeOffsetY, 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#000";
+        ctx.fill();
+
+        // Wide Terrifying Distorted Smile (3D Slit Curve)
+        ctx.beginPath();
+        ctx.moveTo(centerX - 75, centerY + 30);
+        ctx.quadraticCurveTo(centerX, centerY + 85 + Math.sin(angle*4)*5, centerX + 75, centerY + 30);
+        ctx.quadraticCurveTo(centerX, centerY + 45, centerX - 75, centerY + 30);
+        ctx.fillStyle = "#2b0000";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#8b0000";
+        ctx.stroke();
+
+        // Stringy Hair Layers (3D Depth)
+        ctx.strokeStyle = "#0a0a0a";
+        ctx.lineWidth = 6;
+        for (let i = -70; i <= 70; i += 15) {
+          ctx.beginPath();
+          ctx.moveTo(centerX + i, centerY - 80);
+          ctx.quadraticCurveTo(
+            centerX + i * 1.3 + Math.sin(angle + i) * 10,
+            centerY,
+            centerX + i * 1.5,
+            centerY + 120
+          );
+          ctx.stroke();
+        }
+
+        momoAnimId = requestAnimationFrame(renderFrame);
+      }
+
+      if (momoAnimId) cancelAnimationFrame(momoAnimId);
+      renderFrame();
+    }
+
+    /* ==========================================================================
+       6. DICTATION MISSION & GHOST EVENT LOGIC
+       ========================================================================== */
+    function triggerGhostMission() {
+      // Pick random sentence
+      const randomIndex = Math.floor(Math.random() * DICTATION_SENTENCES.length);
+      currentDictationSentence = DICTATION_SENTENCES[randomIndex];
+      
+      document.getElementById("target-sentence-text").textContent = `"${currentDictationSentence}"`;
+      document.getElementById("input-dictation").value = "";
+      
+      // Show Ghost Screen
+      document.getElementById("ghost-modal").style.display = "flex";
+      startMomo3DAnimation();
+
+      // Start 60s Dictation Timer
+      dictationTimeLeft = 60;
+      document.getElementById("ghost-timer-text").textContent = dictationTimeLeft;
+      
+      if (dictationTimerId) clearInterval(dictationTimerId);
+      dictationTimerId = setInterval(() => {
+        dictationTimeLeft--;
+        document.getElementById("ghost-timer-text").textContent = dictationTimeLeft;
+
+        if (dictationTimeLeft <= 0) {
+          clearInterval(dictationTimerId);
+          gameOver(false, "제한시간 초과! 모모귀신의 저주에 사로잡혔습니다.");
+        }
+      }, 1000);
+
+      // Focus input field
+      setTimeout(() => {
+        document.getElementById("input-dictation").focus();
+      }, 100);
+    }
+
+    function submitDictation() {
+      const inputVal = document.getElementById("input-dictation").value.trim();
+      
+      if (inputVal === currentDictationSentence) {
+        // SUCCESS: Close ghost modal, recover 1 heart (max 3), reshuffle cards independently!
+        clearInterval(dictationTimerId);
+        if (momoAnimId) cancelAnimationFrame(momoAnimId);
+        document.getElementById("ghost-modal").style.display = "none";
+
+        remainingHearts = Math.min(3, remainingHearts + 1);
+        updateHeartsUI();
+
+        if (remainingHearts <= 0) {
+          gameOver(false, "하트가 모두 소진되었습니다.");
+          return;
+        }
+
+        // Reshuffle all remaining cards in all 3 columns randomly!
+        shuffleAndRenderBoard();
+        isBoardLocked = false;
+
+      } else {
+        // Incorrect Dictation Text
+        alert("문장이 일치하지 않습니다! 정확히 입력하세요.");
+        document.getElementById("input-dictation").focus();
+      }
+    }
+
+    /* ==========================================================================
+       7. END GAME & RANKING SYSTEM
+       ========================================================================== */
+    function gameVictory() {
+      clearInterval(stopwatchTimerId);
+      saveRanking(playerNickname, stopwatchTime);
+      showResultModal(true, `축하합니다! 모든 원소를 완벽히 맞히고 탈출했습니다!<br><b>최종 기록: ${formatTime(stopwatchTime)}</b>`);
+    }
+
+    function gameOver(isWin, message) {
+      clearInterval(stopwatchTimerId);
+      if (dictationTimerId) clearInterval(dictationTimerId);
+      if (momoAnimId) cancelAnimationFrame(momoAnimId);
+
+      document.getElementById("ghost-modal").style.display = "none";
+      showResultModal(false, message);
+    }
+
+    function showResultModal(isWin, descHTML) {
+      const modal = document.getElementById("result-modal");
+      const title = document.getElementById("result-title");
+      const desc = document.getElementById("result-desc");
+
+      if (isWin) {
+        title.textContent = "🎉 탈출 성공! 🎉";
+        title.style.color = "#4dff4d";
+      } else {
+        title.textContent = "☠️ GAME OVER ☠️";
+        title.style.color = "#ff2222";
+      }
+
+      desc.innerHTML = descHTML;
+      renderRankingTable();
+      modal.classList.remove("hidden");
+    }
+
+    function saveRanking(nickname, timeTenths) {
+      rankingList.push({ nickname, time: timeTenths });
+      rankingList.sort((a, b) => a.time - b.time);
+      if (rankingList.length > 5) {
+        rankingList = rankingList.slice(0, 5);
+      }
+    }
+
+    function renderRankingTable() {
+      const tbody = document.getElementById("ranking-tbody");
+      tbody.innerHTML = "";
+
+      if (rankingList.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3">기록이 없습니다.</td></tr>`;
+        return;
+      }
+
+      rankingList.forEach((rank, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${idx + 1}위</td>
+          <td>${rank.nickname}</td>
+          <td>${formatTime(rank.time)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    /* ==========================================================================
+       8. EVENT LISTENERS
+       ========================================================================== */
+    document.getElementById("btn-start").addEventListener("click", () => {
+      const nickInput = document.getElementById("input-nickname").value.trim();
+      if (!nickInput) {
+        alert("플레이어 닉네임을 입력해주세요!");
+        return;
+      }
+      playerNickname = nickInput;
+      document.getElementById("start-modal").classList.add("hidden");
+      initGame();
+    });
+
+    document.getElementById("btn-submit-dictation").addEventListener("click", submitDictation);
+
+    document.getElementById("input-dictation").addEventListener("keypress", (e) => {
+      if (e.key === "Enter") {
+        submitDictation();
+      }
+    });
+
+    document.getElementById("btn-restart").addEventListener("click", () => {
+      document.getElementById("result-modal").classList.add("hidden");
+      initGame();
+    });
+  </script>
+</body>
+</html>
